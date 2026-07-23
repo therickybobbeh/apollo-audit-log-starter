@@ -1,0 +1,73 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: apollo-audit
+  namespace: apollo-audit
+spec:
+  entrypoint: audit-pipeline
+  # Use the Entra-federated ServiceAccount (see serviceaccount.yaml) so Blob
+  # access authenticates via Workload Identity — no stored account key.
+  serviceAccountName: apollo-audit
+  # This label triggers the workload-identity webhook to inject the federated
+  # token env vars into every pod this workflow spawns.
+  podMetadata:
+    labels:
+      azure.workload.identity/use: "true"
+  # Clean up finished pods after a day.
+  ttlStrategy:
+    secondsAfterCompletion: 86400
+  templates:
+    # --- Orchestration: scrape, then ship, passing the blob key between them ---
+    - name: audit-pipeline
+      steps:
+        - - name: scrape
+            template: scrape
+        - - name: ship
+            template: ship
+            arguments:
+              parameters:
+                - name: blob-key
+                  value: "{{steps.scrape.outputs.parameters.blob-key}}"
+
+    # --- Step 1: Playwright login + download + upload to Azure Blob ---
+    - name: scrape
+      container:
+        image: medicaacr.azurecr.io/apollo-audit-logs:0.1.0 # TODO: pin to your built tag
+        args: ["scrape", "--emit-path", "/tmp/blob-key.txt"]
+        env:
+          - name: DOWNLOAD_DIR
+            value: /tmp/downloads
+        envFrom:
+          - secretRef:
+              name: apollo-audit-secrets
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
+      outputs:
+        parameters:
+          - name: blob-key
+            valueFrom:
+              path: /tmp/blob-key.txt
+
+    # --- Step 2: pull the archived CSV from Blob and POST rows to Splunk HEC ---
+    - name: ship
+      inputs:
+        parameters:
+          - name: blob-key
+      container:
+        image: medicaacr.azurecr.io/apollo-audit-logs:0.1.0 # TODO: pin to your built tag
+        args: ["ship", "--blob-path", "{{inputs.parameters.blob-key}}"]
+        envFrom:
+          - secretRef:
+              name: apollo-audit-secrets
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi

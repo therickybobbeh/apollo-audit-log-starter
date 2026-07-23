@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: apollo-audit-daily
+  namespace: apollo-audit
+spec:
+  # Daily at 06:00 UTC. Adjust to your audit cadence.
+  schedule: "0 6 * * *"
+  timezone: "UTC"
+  # Never let two exports overlap.
+  concurrencyPolicy: Forbid
+  # If the controller was down at trigger time, only run if within 5 min.
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 5
+  failedJobsHistoryLimit: 5
+  workflowSpec:
+    workflowTemplateRef:
+      name: apollo-audit
+    serviceAccountName: apollo-audit
