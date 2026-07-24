@@ -14,18 +14,21 @@ core logic is orchestrator-agnostic — you can run it locally or from any sched
 
 ## Pipeline
 
-```
-CronWorkflow (daily)
- ├─ scrape : Playwright → login → audit tab → generate CSV → download
- │           → upload to Azure Blob  apollo-audit/YYYY/MM/DD/audit-all-users-<ts>.csv
- │           → emit the blob key as the step output
- └─ ship   : download that CSV from Blob → parse rows → batch POST to Splunk HEC
+```mermaid
+flowchart LR
+  A[Argo CronWorkflow runs daily] --> B[Scrape step starts]
+  B --> C[Playwright logs into Apollo]
+  C --> D[Open audit log page]
+  D --> E[Generate CSV]
+  E --> F[Download CSV locally]
+  F --> G[Upload CSV to Azure Blob Storage]
+  G --> H[Emit blob key for the ship step]
+  H --> I[Ship step downloads archived CSV]
+  I --> J[Parse rows and POST to Splunk HEC]
 ```
 
 Azure Blob is both a durable archive of every raw export and the hand-off medium
 between the two steps, so shipping can be retried without re-scraping.
-
-## Layout
 
 | Path | What |
 | --- | --- |
@@ -41,18 +44,18 @@ between the two steps, so shipping can be retried without re-scraping.
 ## Local development
 
 ```bash
-pnpm install
-pnpm exec playwright install chromium   # browser binary for scrape + browser test
+npm install
+npm exec playwright install chromium   # browser binary for scrape + browser test
 cp .env.example .env                     # fill in creds (see below)
 
-pnpm test                                # unit tests (browser test auto-skips if no chromium)
-pnpm typecheck && pnpm lint
+npm test                                 # unit tests (browser test auto-skips if no chromium)
+npm run typecheck && npm run lint
 
 # End-to-end against real Apollo + a throwaway blob container + test HEC:
-pnpm dev scrape --headed                 # watch it log in and download
-pnpm dev scrape --headed --slow-mo 300   # same, but slower so you can follow it
-pnpm dev ship --blob-path <key> --dry-run
-pnpm dev run --headed --dry-run          # both steps in one process
+npm run dev -- scrape --headed           # watch it log in and download
+npm run dev -- scrape --headed --slow-mo 300   # same, but slower so you can follow it
+npm run dev -- ship --blob-path <key> --dry-run
+npm run dev -- run --headed --dry-run    # both steps in one process
 ```
 
 ### ⚠️ Selectors are placeholders
@@ -62,7 +65,7 @@ The Apollo login and audit-log selectors in `src/scrape/login-page.ts` and
 this works against production, confirm them interactively:
 
 ```bash
-pnpm exec playwright codegen https://studio.apollographql.com
+npm exec playwright codegen https://studio.apollographql.com
 ```
 
 Update the locators and `APOLLO_AUDIT_PATH` to match the real DOM.
@@ -70,15 +73,48 @@ Update the locators and `APOLLO_AUDIT_PATH` to match the real DOM.
 ### Visual debugging
 
 The browser flow already supports Playwright traces on failure, and the CLI can
-run in a visible window:
+run in a visible window. Use this to watch the login, page navigation, and CSV
+download happen live:
+
+```bash
+npm run scrape:debug
+```
+
+If you want to stop on a specific step, set a breakpoint in VS Code in
+[`src/scrape/login-page.ts`](src/scrape/login-page.ts) or
+[`src/scrape/audit-page.ts`](src/scrape/audit-page.ts), then start the same
+command from the terminal. The debugger will pause on your breakpoint while the
+browser window stays open.
+
+You can also run the plain headed version without the inspector when you just
+want to watch it move:
 
 ```bash
 npm run dev -- scrape --headed --slow-mo 300
 ```
 
-That keeps the browser open enough to watch the login and download steps.
-If you need to step through individual browser actions, use Playwright's
-inspector via `PWDEBUG=1` with the same command.
+### Visual Test Runs
+
+`npm test` runs Vitest normally, so editor breakpoints will not pause unless the
+test runner itself is started under a debugger. Use these commands instead:
+
+```bash
+npm run test:debug        # start Vitest paused so VS Code can attach
+npm run test:watch        # rerun tests on file changes
+npm run test:watch:headed # watch the browser-based tests in a visible window
+```
+
+The headed watch mode reads `PLAYWRIGHT_HEADLESS=false` and
+`PLAYWRIGHT_SLOW_MO_MS=300`, so the browser-based tests visibly click through
+their pages.
+
+In VS Code, open Run and Debug and pick one of the launch configs in
+[`.vscode/launch.json`](.vscode/launch.json):
+
+- `Debug tests` to stop on breakpoints inside Vitest tests
+- `Debug scrape flow` to step through the Apollo login/download flow
+- `Attach to Vitest` if you started `npm run test:debug` yourself and want to
+  attach after the process is waiting
 
 ## Configuration
 

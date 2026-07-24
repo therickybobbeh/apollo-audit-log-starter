@@ -7,8 +7,8 @@ is out of scope here.
 ## 1. Build & push the image
 
 ```bash
-# from repo root — commit pnpm-lock.yaml first (the Dockerfile uses --frozen-lockfile)
-pnpm install
+# from repo root — commit package-lock.json first (the Dockerfile uses npm ci)
+npm install
 docker build -t medicaacr.azurecr.io/apollo-audit-logs:0.1.0 .
 docker push medicaacr.azurecr.io/apollo-audit-logs:0.1.0
 ```

@@ -39,7 +39,11 @@ let browserAvailable = true;
 beforeAll(async () => {
   downloadDir = await mkdtemp(path.join(tmpdir(), "audit-page-"));
   try {
-    session = await launchBrowser({ headless: true, downloadDir });
+    session = await launchBrowser({
+      headless: process.env.PLAYWRIGHT_HEADLESS !== "false",
+      downloadDir,
+      slowMoMs: Number(process.env.PLAYWRIGHT_SLOW_MO_MS || 0) || undefined,
+    });
   } catch {
     // Chromium not installed (`pnpm exec playwright install chromium`); skip.
     browserAvailable = false;
