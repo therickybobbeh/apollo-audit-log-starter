@@ -18,11 +18,13 @@ export async function launchBrowser(opts: {
   headless: boolean;
   downloadDir: string;
   storageStatePath?: string;
+  slowMoMs?: number;
 }): Promise<BrowserSession> {
   await mkdir(opts.downloadDir, { recursive: true });
 
   const browser = await chromium.launch({
     headless: opts.headless,
+    slowMo: opts.slowMoMs,
     // Required in most Kubernetes pods: the user namespace sandbox isn't
     // available, and /dev/shm is typically too small for Chromium.
     args: ["--no-sandbox", "--disable-dev-shm-usage"],

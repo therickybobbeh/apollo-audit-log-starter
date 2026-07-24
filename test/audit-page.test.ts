@@ -5,6 +5,11 @@ import path from "node:path";
 import { launchBrowser, close, type BrowserSession } from "../src/scrape/browser.js";
 import { AuditLogPage } from "../src/scrape/audit-page.js";
 
+const FIXTURE_CSV = await readFile(
+  new URL("./fixtures/apollo-audit.csv", import.meta.url),
+  "utf-8",
+);
+
 // A minimal fixture: an "Audit Log" heading + a button that generates and
 // triggers a CSV download — enough to exercise downloadAllUsersCsv() end to end
 // without touching Apollo.
@@ -16,7 +21,7 @@ const FIXTURE_HTML = `
     <button id="gen">Generate CSV</button>
     <script>
       document.getElementById('gen').addEventListener('click', () => {
-        const blob = new Blob(['actor,action\\nalice,login\\n'], { type: 'text/csv' });
+        const blob = new Blob([${JSON.stringify(FIXTURE_CSV)}], { type: 'text/csv' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = 'apollo-audit.csv';
@@ -61,6 +66,6 @@ describe("AuditLogPage.downloadAllUsersCsv", () => {
 
     expect(saved).toContain("apollo-audit.csv");
     const contents = await readFile(saved, "utf-8");
-    expect(contents).toBe("actor,action\nalice,login\n");
+    expect(contents).toBe(FIXTURE_CSV);
   });
 });

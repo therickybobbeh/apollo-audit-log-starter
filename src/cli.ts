@@ -16,6 +16,7 @@ import { buildBlobKey, parseCsv, toHecEvent } from "./models.js";
 async function runScrape(opts: {
   headless?: boolean;
   emitPath?: string;
+  slowMoMs?: number;
 }): Promise<string> {
   const cfg = loadScrapeConfig();
   const headless = opts.headless ?? cfg.headless;
@@ -29,6 +30,7 @@ async function runScrape(opts: {
   const session = await launchBrowser({
     headless,
     downloadDir: cfg.downloadDir,
+    slowMoMs: opts.slowMoMs,
   });
   let failed = false;
   let localCsvPath: string;
@@ -104,14 +106,16 @@ program
   .command("scrape")
   .description("Log into Apollo, download the audit CSV, upload it to Azure Blob.")
   .option("--headed", "run the browser with a visible window (overrides HEADLESS)")
+  .option("--slow-mo <ms>", "slow down browser actions for visual debugging", "0")
   .option(
     "--emit-path <file>",
     "write the resulting blob key to this file (for Argo output params)",
   )
-  .action(async (o: { headed?: boolean; emitPath?: string }) => {
+  .action(async (o: { headed?: boolean; slowMo?: string; emitPath?: string }) => {
     await runScrape({
       headless: o.headed ? false : undefined,
       emitPath: o.emitPath,
+      slowMoMs: Number(o.slowMo || 0) || undefined,
     });
   });
 
@@ -128,9 +132,13 @@ program
   .command("run")
   .description("Scrape then ship in one process (local end-to-end).")
   .option("--headed", "run the browser with a visible window")
+  .option("--slow-mo <ms>", "slow down browser actions for visual debugging", "0")
   .option("--dry-run", "print what would be sent without POSTing to Splunk")
-  .action(async (o: { headed?: boolean; dryRun?: boolean }) => {
-    const blobKey = await runScrape({ headless: o.headed ? false : undefined });
+  .action(async (o: { headed?: boolean; slowMo?: string; dryRun?: boolean }) => {
+    const blobKey = await runScrape({
+      headless: o.headed ? false : undefined,
+      slowMoMs: Number(o.slowMo || 0) || undefined,
+    });
     await runShip({ blobPath: blobKey, dryRun: o.dryRun });
   });
 

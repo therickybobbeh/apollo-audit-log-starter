@@ -50,6 +50,7 @@ pnpm typecheck && pnpm lint
 
 # End-to-end against real Apollo + a throwaway blob container + test HEC:
 pnpm dev scrape --headed                 # watch it log in and download
+pnpm dev scrape --headed --slow-mo 300   # same, but slower so you can follow it
 pnpm dev ship --blob-path <key> --dry-run
 pnpm dev run --headed --dry-run          # both steps in one process
 ```
@@ -65,6 +66,19 @@ pnpm exec playwright codegen https://studio.apollographql.com
 ```
 
 Update the locators and `APOLLO_AUDIT_PATH` to match the real DOM.
+
+### Visual debugging
+
+The browser flow already supports Playwright traces on failure, and the CLI can
+run in a visible window:
+
+```bash
+npm run dev -- scrape --headed --slow-mo 300
+```
+
+That keeps the browser open enough to watch the login and download steps.
+If you need to step through individual browser actions, use Playwright's
+inspector via `PWDEBUG=1` with the same command.
 
 ## Configuration
 
