@@ -13,6 +13,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsx src/cli.ts",
+    "browsers:install": "playwright install chromium",
     "scrape:debug": "node ./scripts/run-scrape-debug.mjs",
     "scrape:inspect": "node ./scripts/run-scrape-inspect.mjs",
     "start": "node dist/cli.js",

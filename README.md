@@ -45,8 +45,11 @@ between the two steps, so shipping can be retried without re-scraping.
 
 ```bash
 npm install
-npm exec playwright install chromium   # browser binary for scrape + browser test
+npm run browsers:install                # browser binary for scrape + browser test
 cp .env.example .env                     # fill in creds (see below)
+
+# If your network uses an intercepting proxy or custom CA, set NODE_EXTRA_CA_CERTS
+# (or npm cafile) before running the browser install.
 
 npm test                                 # unit tests (browser test auto-skips if no chromium)
 npm run typecheck && npm run lint
