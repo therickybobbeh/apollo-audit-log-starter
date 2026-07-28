@@ -108,6 +108,8 @@ The headed watch mode reads `PLAYWRIGHT_HEADLESS=false` and
 `PLAYWRIGHT_SLOW_MO_MS=300`, so the browser-based tests visibly click through
 their pages.
 
+These scripts are Windows-safe because they do not rely on shell env prefixes.
+
 In VS Code, open Run and Debug and pick one of the launch configs in
 [`.vscode/launch.json`](.vscode/launch.json):
 
