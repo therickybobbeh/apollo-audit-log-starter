@@ -1,14 +1,14 @@
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const tsxEntryPoint = require.resolve("tsx/dist/cli.mjs");
 
 const child = spawn(
-  process.platform === "win32" ? "npm.cmd" : "npm",
-  ["exec", "--", "tsx", "src/cli.ts", "scrape", "--headed", "--slow-mo", "300"],
+  process.execPath,
+  ["--inspect=9229", tsxEntryPoint, "src/cli.ts", "scrape", "--headed", "--slow-mo", "300"],
   {
     stdio: "inherit",
-    env: {
-      ...process.env,
-      NODE_OPTIONS: "--inspect=9229",
-    },
   },
 );
 

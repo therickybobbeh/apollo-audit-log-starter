@@ -1,14 +1,14 @@
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const vitestEntryPoint = require.resolve("vitest/vitest.mjs");
 
 const child = spawn(
-  process.platform === "win32" ? "npm.cmd" : "npm",
-  ["exec", "--", "vitest", "run"],
+  process.execPath,
+  ["--inspect=9229", vitestEntryPoint, "run"],
   {
     stdio: "inherit",
-    env: {
-      ...process.env,
-      NODE_OPTIONS: "--inspect=9229",
-    },
   },
 );
 
