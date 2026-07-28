@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 import { writeFile } from "node:fs/promises";
 import { Command } from "commander";
-import { loadScrapeConfig, loadShipConfig } from "./config.js";
+import {
+  loadArchiveConfig,
+  loadScrapeConfig,
+  loadShipConfig,
+} from "./config.js";
 import { BlobArchive, buildBlobAuth } from "./storage/azure-blob.js";
 import { launchBrowser, close } from "./scrape/browser.js";
 import { LoginPage } from "./scrape/login-page.js";
@@ -10,8 +14,9 @@ import { HecClient } from "./ship/splunk-hec.js";
 import { buildBlobKey, parseCsv, toHecEvent } from "./models.js";
 
 /**
- * Scrape the audit CSV and archive it to Azure Blob.
- * Returns the blob key so `run` can chain into shipping.
+ * Scrape the audit CSV to a local download path.
+ * The storage/archive step is handled separately so the Apollo flow can be
+ * debugged without Azure config.
  */
 async function runScrape(opts: {
   headless?: boolean;
@@ -20,11 +25,6 @@ async function runScrape(opts: {
 }): Promise<string> {
   const cfg = loadScrapeConfig();
   const headless = opts.headless ?? cfg.headless;
-
-  const archive = await BlobArchive.create({
-    auth: buildBlobAuth(cfg),
-    container: cfg.azureContainer,
-  });
 
   const tracePath = "/tmp/apollo-audit-trace.zip";
   const session = await launchBrowser({
@@ -51,14 +51,26 @@ async function runScrape(opts: {
     await close(session, { failed, tracePath });
   }
 
+  console.log(`Downloaded audit CSV to: ${localCsvPath}`);
+
+  // Argo can still consume the file path here for a later archive step.
+  if (opts.emitPath) {
+    await writeFile(opts.emitPath, localCsvPath, "utf-8");
+  }
+  return localCsvPath;
+}
+
+/** Archive a scraped CSV to Azure Blob and return the blob key. */
+async function archiveCsv(localCsvPath: string): Promise<string> {
+  const cfg = loadArchiveConfig();
+  const archive = await BlobArchive.create({
+    auth: buildBlobAuth(cfg),
+    container: cfg.azureContainer,
+  });
+
   const blobKey = buildBlobKey(cfg.azurePrefix, new Date());
   await archive.uploadFile(localCsvPath, blobKey);
   console.log(`Uploaded audit CSV to blob: ${blobKey}`);
-
-  // Argo reads step outputs from a file (outputs.parameters.valueFrom.path).
-  if (opts.emitPath) {
-    await writeFile(opts.emitPath, blobKey, "utf-8");
-  }
   return blobKey;
 }
 
@@ -104,12 +116,12 @@ program
 
 program
   .command("scrape")
-  .description("Log into Apollo, download the audit CSV, upload it to Azure Blob.")
+  .description("Log into Apollo and download the audit CSV.")
   .option("--headed", "run the browser with a visible window (overrides HEADLESS)")
   .option("--slow-mo <ms>", "slow down browser actions for visual debugging", "0")
   .option(
     "--emit-path <file>",
-    "write the resulting blob key to this file (for Argo output params)",
+    "write the downloaded CSV path to this file",
   )
   .action(async (o: { headed?: boolean; slowMo?: string; emitPath?: string }) => {
     await runScrape({
@@ -135,10 +147,11 @@ program
   .option("--slow-mo <ms>", "slow down browser actions for visual debugging", "0")
   .option("--dry-run", "print what would be sent without POSTing to Splunk")
   .action(async (o: { headed?: boolean; slowMo?: string; dryRun?: boolean }) => {
-    const blobKey = await runScrape({
+    const localCsvPath = await runScrape({
       headless: o.headed ? false : undefined,
       slowMoMs: Number(o.slowMo || 0) || undefined,
     });
+    const blobKey = await archiveCsv(localCsvPath);
     await runShip({ blobPath: blobKey, dryRun: o.dryRun });
   });
 

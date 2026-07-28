@@ -61,12 +61,16 @@ const shipRuntimeShape = {
   hecBatchSize: z.coerce.number().int().positive().default(500),
 };
 
-// `scrape` needs Apollo + Azure (+ browser knobs); it never talks to Splunk.
-const ScrapeConfigSchema = requireBlobAuth(
+// `scrape` needs only Apollo + browser knobs so it can run before storage is wired.
+const ScrapeConfigSchema = z.object({
+  ...apolloShape,
+  ...scrapeRuntimeShape,
+});
+
+// `archive` needs Azure Blob only; it is used after scrape when raw CSV hand-off is ready.
+const ArchiveConfigSchema = requireBlobAuth(
   z.object({
-    ...apolloShape,
     ...azureShape,
-    ...scrapeRuntimeShape,
   }),
 );
 
@@ -80,6 +84,7 @@ const ShipConfigSchema = requireBlobAuth(
 );
 
 export type ScrapeConfig = z.infer<typeof ScrapeConfigSchema>;
+export type ArchiveConfig = z.infer<typeof ArchiveConfigSchema>;
 export type ShipConfig = z.infer<typeof ShipConfigSchema>;
 
 function rawEnv() {
@@ -128,6 +133,11 @@ function parseOrThrow<S extends z.ZodTypeAny>(schema: S): z.infer<S> {
 /** Validate only the fields the `scrape` command needs (Apollo + Azure). */
 export function loadScrapeConfig(): ScrapeConfig {
   return parseOrThrow(ScrapeConfigSchema);
+}
+
+/** Validate only the fields the `archive` step needs (Azure Blob only). */
+export function loadArchiveConfig(): ArchiveConfig {
+  return parseOrThrow(ArchiveConfigSchema);
 }
 
 /** Validate only the fields the `ship` command needs (Splunk + Azure). */
