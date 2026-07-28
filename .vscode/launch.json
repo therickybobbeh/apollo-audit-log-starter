@@ -19,7 +19,6 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "scrape:inspect"],
       "console": "integratedTerminal",
-      "stopOnEntry": true,
       "autoAttachChildProcesses": true,
       "skipFiles": ["<node_internals>/**"]
     },
